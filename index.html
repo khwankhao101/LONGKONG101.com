@@ -1,0 +1,1233 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>ระบบแปลผลตรวจสุขภาพเบื้องต้นด้วย AI เพื่อการเฝ้าระวังโรคเชิงป้องกัน</title>
+    <!-- Tailwind CSS CDN -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        medical: {
+                            50: '#f0f7ff',
+                            100: '#e0effe',
+                            200: '#bae0fd',
+                            500: '#0284c7',
+                            600: '#0369a1',
+                            700: '#075985',
+                            800: '#0c4a6e',
+                            900: '#0a3d5c',
+                        },
+                        risk: {
+                            safe: '#10b981',    /* เขียว */
+                            warning: '#f59e0b', /* เหลือง */
+                            danger: '#ef4444'   /* แดง */
+                        }
+                    },
+                    fontFamily: {
+                        sans: ['Sarabun', 'sans-serif'],
+                    }
+                }
+            }
+        }
+    </script>
+    <!-- Google Fonts: Sarabun (ภาษาไทยอ่านง่ายและเป็นทางการสำหรับเอกสารแพทย์) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Sarabun:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <style>
+        body {
+            font-family: 'Sarabun', sans-serif;
+            background-color: #f8fafc;
+        }
+        /* ซ่อน Scrollbar ของบราวเซอร์กรณีต้องการพิมพ์ */
+        @media print {
+            body {
+                background-color: #ffffff;
+                color: #000000;
+            }
+            .no-print {
+                display: none !important;
+            }
+            .print-card {
+                border: none !important;
+                box-shadow: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+            .print-title {
+                font-size: 20pt !important;
+                color: #075985 !important;
+            }
+        }
+        /* Custom Loading Ring */
+        .lds-ring {
+            display: inline-block;
+            position: relative;
+            width: 80px;
+            height: 80px;
+        }
+        .lds-ring div {
+            box-sizing: border-box;
+            display: block;
+            position: absolute;
+            width: 64px;
+            height: 64px;
+            margin: 8px;
+            border: 6px solid #0284c7;
+            border-radius: 50%;
+            animation: lds-ring 1.2s cubic-bezier(0.5, 0, 0.5, 1) infinite;
+            border-color: #0284c7 transparent transparent transparent;
+        }
+        .lds-ring div:nth-child(1) { animation-delay: -0.45s; }
+        .lds-ring div:nth-child(2) { animation-delay: -0.3s; }
+        .lds-ring div:nth-child(3) { animation-delay: -0.15s; }
+        @keyframes lds-ring {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between text-slate-800">
+
+    <!-- HEADER / NAVIGATION BAR -->
+    <header class="bg-medical-800 text-white shadow-md no-print sticky top-0 z-50">
+        <div class="container mx-auto px-4 py-3 flex flex-col md:flex-row justify-between items-center gap-4">
+            <div class="flex items-center gap-3">
+                <div class="bg-white p-2.5 rounded-xl shadow-inner flex items-center justify-center">
+                    <i class="fa-solid fa-heart-pulse text-medical-600 text-3xl"></i>
+                </div>
+                <div>
+                    <h1 class="text-lg md:text-xl font-bold tracking-tight leading-tight">ระบบแปลผลตรวจสุขภาพเบื้องต้นด้วย AI</h1>
+                    <p class="text-xs text-medical-200">เพื่อการประเมินสภาวะสุขภาพและเฝ้าระวังโรคเชิงป้องกัน</p>
+                </div>
+            </div>
+            
+            <!-- MAIN NAVIGATION TABS -->
+            <nav class="flex flex-wrap gap-1 bg-medical-900 p-1.5 rounded-lg text-sm">
+                <button onclick="switchTab('dashboard')" id="tab-dashboard" class="tab-btn px-4 py-2 rounded-md font-medium transition-all duration-200 bg-medical-600 text-white">
+                    <i class="fa-solid fa-chart-line mr-1.5"></i>แผงควบคุม
+                </button>
+                <button onclick="switchTab('profile')" id="tab-profile" class="tab-btn px-4 py-2 rounded-md font-medium transition-all duration-200 text-medical-200 hover:text-white">
+                    <i class="fa-solid fa-address-card mr-1.5"></i>ข้อมูลผู้ใช้
+                </button>
+                <button onclick="switchTab('input')" id="tab-input" class="tab-btn px-4 py-2 rounded-md font-medium transition-all duration-200 text-medical-200 hover:text-white">
+                    <i class="fa-solid fa-file-medical mr-1.5"></i>ตรวจสุขภาพใหม่
+                </button>
+                <button onclick="switchTab('report')" id="tab-report" class="tab-btn px-4 py-2 rounded-md font-medium transition-all duration-200 text-medical-200 hover:text-white">
+                    <i class="fa-solid fa-clipboard-check mr-1.5"></i>ผลการวิเคราะห์ AI
+                </button>
+            </nav>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT AREA -->
+    <main class="flex-grow container mx-auto px-4 py-6 md:py-8">
+        
+        <!-- ============================================== -->
+        <!-- TAB 1: DASHBOARD & OVERVIEW -->
+        <!-- ============================================== -->
+        <section id="content-dashboard" class="tab-content block space-y-6">
+            <!-- Patient Mini Profile Card -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col md:flex-row items-center justify-between gap-6">
+                <div class="flex flex-col md:flex-row items-center gap-5 text-center md:text-left w-full md:w-auto">
+                    <div class="w-20 h-20 bg-medical-50 border-2 border-medical-200 rounded-2xl flex items-center justify-center text-medical-600">
+                        <i class="fa-solid fa-user-injured text-4xl"></i>
+                    </div>
+                    <div class="space-y-1 w-full">
+                        <div class="flex flex-col md:flex-row items-center gap-2 md:gap-3">
+                            <h2 id="dash-patient-name" class="text-xl font-bold text-slate-800"></h2>
+                            <span class="px-2.5 py-0.5 bg-medical-100 text-medical-800 rounded-full text-xs font-semibold">ผู้ใช้งานทั่วไป</span>
+                        </div>
+                        <div class="grid grid-cols-2 sm:grid-cols-4 gap-y-1 gap-x-4 text-sm text-slate-500 mt-2">
+                            <div><span class="font-medium text-slate-700">อายุ:</span> <span id="dash-patient-age"></span> ปี</div>
+                            <div><span class="font-medium text-slate-700">กรุ๊ปเลือด:</span> <span id="dash-patient-blood"></span></div>
+                            <div><span class="font-medium text-slate-700">โรคประจำตัว:</span> <span id="dash-patient-disease" class="text-red-600 font-semibold"></span></div>
+                            <div><span class="font-medium text-slate-700">แพ้ยา:</span> <span id="dash-patient-allergy" class="text-red-600 font-semibold"></span></div>
+                        </div>
+                    </div>
+                </div>
+                <button onclick="switchTab('profile')" class="w-full md:w-auto px-4 py-2.5 border border-medical-500 text-medical-600 rounded-xl hover:bg-medical-50 font-medium transition duration-200 flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-user-pen"></i> แก้ไขข้อมูล
+                </button>
+            </div>
+
+            <!-- Health Snapshot & Navigation Shortcuts -->
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Preventive Health Score / Quick Status -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-800 text-lg">คะแนนสุขภาพเชิงป้องกัน</h3>
+                            <span class="p-2 bg-emerald-50 text-emerald-600 rounded-lg"><i class="fa-solid fa-shield-halved text-xl"></i></span>
+                        </div>
+                        <p class="text-sm text-slate-500 mb-6">ประเมินจากข้อมูลพฤติกรรม สัญญาณชีพ และผลตรวจเลือดล่าสุด เพื่อให้คุณตื่นตัวต่อความเสี่ยงก่อนเกิดโรค</p>
+                    </div>
+                    <div class="space-y-4">
+                        <div class="flex justify-between items-end">
+                            <div>
+                                <span class="text-5xl font-black text-medical-600" id="dash-health-score">85</span>
+                                <span class="text-slate-400 text-lg">/100</span>
+                            </div>
+                            <span id="dash-health-level" class="px-3 py-1 bg-emerald-100 text-emerald-800 font-semibold rounded-lg text-sm">สุขภาพดีเยี่ยม</span>
+                        </div>
+                        <!-- Progress Bar -->
+                        <div class="w-full bg-slate-100 rounded-full h-3.5 overflow-hidden">
+                            <div id="dash-score-bar" class="bg-gradient-to-r from-teal-500 to-medical-500 h-3.5 rounded-full transition-all duration-1000" style="width: 85%"></div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Last Record Highlights -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-slate-800 text-lg">สรุปผลตรวจสุขภาพล่าสุด</h3>
+                            <span class="p-2 bg-sky-50 text-sky-600 rounded-lg"><i class="fa-solid fa-receipt text-xl"></i></span>
+                        </div>
+                        <p class="text-xs text-slate-400 mb-4" id="dash-record-date">ตรวจเมื่อวันที่: -</p>
+                        
+                        <div class="grid grid-cols-2 gap-4">
+                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                                <span class="text-xs text-slate-500 block">ความดันโลหิต</span>
+                                <span class="text-lg font-bold text-slate-700" id="dash-val-bp">-/-</span> <span class="text-xs text-slate-400">mmHg</span>
+                            </div>
+                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                                <span class="text-xs text-slate-500 block">น้ำตาลในเลือด</span>
+                                <span class="text-lg font-bold text-slate-700" id="dash-val-fbs">-</span> <span class="text-xs text-slate-400">mg/dL</span>
+                            </div>
+                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                                <span class="text-xs text-slate-500 block">คอเลสเตอรอล</span>
+                                <span class="text-lg font-bold text-slate-700" id="dash-val-chol">-</span> <span class="text-xs text-slate-400">mg/dL</span>
+                            </div>
+                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-100">
+                                <span class="text-xs text-slate-500 block">ระดับความเสี่ยง AI</span>
+                                <span class="text-sm font-bold block" id="dash-val-risk">-</span>
+                            </div>
+                        </div>
+                    </div>
+                    <button onclick="switchTab('report')" class="mt-4 text-sm text-medical-600 hover:text-medical-700 font-semibold flex items-center justify-center gap-1">
+                        ดูการวิเคราะห์ AI แบบละเอียด <i class="fa-solid fa-arrow-right text-xs"></i>
+                    </button>
+                </div>
+
+                <!-- Call-to-Action for Assessment -->
+                <div class="bg-gradient-to-br from-medical-600 to-medical-800 text-white rounded-2xl shadow-md p-6 flex flex-col justify-between">
+                    <div>
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-bold text-white text-lg">เฝ้าระวังโรคเชิงป้องกัน</h3>
+                            <span class="p-2 bg-white/10 rounded-lg text-white"><i class="fa-solid fa-microchip text-xl"></i></span>
+                        </div>
+                        <p class="text-medical-100 text-sm leading-relaxed mb-6">
+                            ประมวลผลข้อมูลสุขภาพและรูปภาพใบรายงานผลด้วยระบบ AI อัจฉริยะ ค้นหาโอกาสเสี่ยงต่อโรคเบาหวาน ความดันโลหิตสูง และไขมันในเลือดสูง เพื่อปรับเปลี่ยนวิถีชีวิตได้ทันท่วงที
+                        </p>
+                    </div>
+                    <button onclick="switchTab('input')" class="w-full bg-white text-medical-700 py-3 rounded-xl font-bold hover:bg-medical-50 shadow transition duration-200 flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-plus-circle"></i> เริ่มการแปลผลตรวจใหม่
+                    </button>
+                </div>
+            </div>
+
+            <!-- Health Information Section (Static Education Area) -->
+            <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6">
+                <h3 class="font-bold text-slate-800 text-lg mb-4 flex items-center gap-2">
+                    <i class="fa-solid fa-circle-info text-medical-500"></i> ทำไมเราต้องเน้นการตรวจสุขภาพเชิงป้องกัน?
+                </h3>
+                <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                    <div class="space-y-2 border-l-4 border-emerald-500 pl-4">
+                        <h4 class="font-bold text-slate-700">1. ตรวจพบความเสี่ยงก่อนเป็นโรค</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            โรคเรื้อรัง เช่น เบาหวาน หรือความดันโลหิตสูง มักไม่แสดงอาการในช่วงแรกเริ่ม การตรวจหาแต่เนิ่นๆ ช่วยให้เรารู้ระดับสภาวะที่แท้จริงก่อนที่จะลุกลาม
+                        </p>
+                    </div>
+                    <div class="space-y-2 border-l-4 border-sky-500 pl-4">
+                        <h4 class="font-bold text-slate-700">2. ปรับเปลี่ยนวิถีชีวิตแทนการกินยา</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            หากเราทราบว่าระดับน้ำตาลเริ่มก้ำกึ่ง (Pre-diabetes) เราสามารถใช้วิธีควบคุมอาหาร (Nutrition) และการออกกำลังกาย เพื่อทำให้อาการดีขึ้นโดยไม่ต้องพึ่งพายาเคมี
+                        </p>
+                    </div>
+                    <div class="space-y-2 border-l-4 border-amber-500 pl-4">
+                        <h4 class="font-bold text-slate-700">3. ลดค่าใช้จ่ายด้านการแพทย์</h4>
+                        <p class="text-xs text-slate-500 leading-relaxed">
+                            การลงทุนเพื่อส่งเสริมสุขภาพ ป้องกันโรค และปรับเปลี่ยนพฤติกรรม มีมูลค่าที่น้อยกว่าค่ารักษาพยาบาลยามเจ็บป่วยขั้นรุนแรงในอนาคตหลายสิบเท่าตัว
+                        </p>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- TAB 2: PATIENT PROFILE & MEDICAL HISTORY -->
+        <!-- ============================================== -->
+        <section id="content-profile" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                <!-- Patient Profile Editor Form -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 lg:col-span-1 space-y-5">
+                    <h3 class="font-bold text-slate-800 text-lg border-b pb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-id-card text-medical-500"></i> ข้อมูลส่วนตัวผู้ใช้บริการ
+                    </h3>
+                    
+                    <form id="profile-form" onsubmit="saveProfile(event)" class="space-y-4">
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-600 mb-1">ชื่อ - นามสกุล <span class="text-red-500">*</span></label>
+                            <input type="text" id="prof-name" required class="w-full px-4 py-2 border.5 border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                        </div>
+                        <div class="grid grid-cols-2 gap-4">
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-600 mb-1">อายุ (ปี) <span class="text-red-500">*</span></label>
+                                <input type="number" id="prof-age" required class="w-full px-4 py-2 border.5 border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                            </div>
+                            <div>
+                                <label class="block text-sm font-semibold text-slate-600 mb-1">กรุ๊ปเลือด <span class="text-red-500">*</span></label>
+                                <select id="prof-blood" required class="w-full px-4 py-2 border.5 border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                                    <option value="A">A</option>
+                                    <option value="B">B</option>
+                                    <option value="O">O</option>
+                                    <option value="AB">AB</option>
+                                </select>
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-600 mb-1">โรคประจำตัว (ถ้ามีใส่เครื่องหมายจุลภาคคั่น)</label>
+                            <input type="text" id="prof-disease" placeholder="เช่น ความดันโลหิตสูง, เบาหวาน (ถ้าไม่มีให้ระบุ -)" class="w-full px-4 py-2 border.5 border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-600 mb-1">ประวัติแพ้ยา (ถ้ามี)</label>
+                            <input type="text" id="prof-allergy" placeholder="เช่น เพนิซิลลิน (ถ้าไม่มีให้ระบุ -)" class="w-full px-4 py-2 border.5 border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                        </div>
+                        <div>
+                            <label class="block text-sm font-semibold text-slate-600 mb-1">ยาที่รับประทานประจำ / อาหารเสริม</label>
+                            <textarea id="prof-meds" rows="2" placeholder="เช่น ยาลดความดัน Enalapril" class="w-full px-4 py-2 border.5 border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm"></textarea>
+                        </div>
+                        
+                        <button type="submit" class="w-full bg-medical-600 text-white py-2.5 rounded-xl font-bold hover:bg-medical-700 transition duration-200 flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i> บันทึกข้อมูลส่วนตัว
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Historical Lab Reports Table -->
+                <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 lg:col-span-2 space-y-4">
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3 border-b pb-3">
+                        <div>
+                            <h3 class="font-bold text-slate-800 text-lg flex items-center gap-2">
+                                <i class="fa-solid fa-clock-rotate-left text-medical-500"></i> ประวัติผลการตรวจสุขภาพย้อนหลัง
+                            </h3>
+                            <p class="text-xs text-slate-400">รายการประวัติจำลองที่บันทึกไว้ในเบราว์เซอร์เซสชันนี้</p>
+                        </div>
+                        <button onclick="clearHistory()" class="text-xs text-red-500 hover:text-red-700 font-medium flex items-center gap-1">
+                            <i class="fa-solid fa-trash-can"></i> ล้างประวัติทั้งหมด
+                        </button>
+                    </div>
+
+                    <!-- History Table Container -->
+                    <div class="overflow-x-auto">
+                        <table class="w-full text-left text-sm text-slate-600">
+                            <thead class="bg-slate-50 text-slate-700 uppercase font-semibold border-b">
+                                <tr>
+                                    <th class="px-4 py-3">วันที่ตรวจ</th>
+                                    <th class="px-4 py-3">ความดัน (mmHg)</th>
+                                    <th class="px-4 py-3">น้ำตาล (mg/dL)</th>
+                                    <th class="px-4 py-3">คอเลสเตอรอล (mg/dL)</th>
+                                    <th class="px-4 py-3 text-center">ระดับความเสี่ยง</th>
+                                    <th class="px-4 py-3 text-right">เครื่องมือ</th>
+                                </tr>
+                            </thead>
+                            <tbody id="history-table-body" class="divide-y divide-slate-100">
+                                <!-- Dynamic rows inserted by JavaScript -->
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- TAB 3: HEALTH METRICS INPUT & IMAGE UPLOAD -->
+        <!-- ============================================== -->
+        <section id="content-input" class="tab-content hidden space-y-6">
+            <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
+                <!-- Instruction Panel -->
+                <div class="lg:col-span-4 space-y-6">
+                    <div class="bg-gradient-to-br from-slate-800 to-slate-900 text-white rounded-2xl p-6 shadow-sm space-y-4">
+                        <h3 class="font-bold text-lg text-white flex items-center gap-2">
+                            <i class="fa-solid fa-circle-question text-sky-400"></i> วิธีการวิเคราะห์ตรวจสุขภาพ
+                        </h3>
+                        <p class="text-xs text-slate-300 leading-relaxed">
+                            คุณสามารถกรอกค่าผลสุขภาพที่ได้จากผลการตรวจเลือดและใบรายงานผลจากโรงพยาบาลของคุณ หากมีภาพถ่ายหรือไฟล์เอกสารผลตรวจ คุณสามารถทำการอัปโหลดเพื่อใช้ประกอบการประมวลผลได้เช่นกัน
+                        </p>
+                        <div class="space-y-3 pt-2">
+                            <div class="flex items-start gap-3">
+                                <span class="w-6 h-6 bg-sky-500/20 text-sky-400 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">1</span>
+                                <p class="text-xs text-slate-300">กรอกค่าสัญญาณชีพและผลเลือด เช่น ความดันโลหิต, น้ำตาลในเลือด (FBS) หรือไขมันให้ได้ครบถ้วนที่สุด</p>
+                            </div>
+                            <div class="flex items-start gap-3">
+                                <span class="w-6 h-6 bg-sky-500/20 text-sky-400 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">2</span>
+                                <p class="text-xs text-slate-300">ลากไฟล์รูปภาพหรือกดคลิกในพื้นที่สีน้ำเงินเพื่ออัปโหลดรูปภาพใบรายงานผลการแพทย์ (จำลองสำหรับพรีวิว)</p>
+                            </div>
+                            <div class="flex items-start gap-3">
+                                <span class="w-6 h-6 bg-sky-500/20 text-sky-400 rounded-full flex items-center justify-center text-xs font-bold shrink-0 mt-0.5">3</span>
+                                <p class="text-xs text-slate-300">คลิกปุ่มประมวลผล เพื่อให้ AI ทำการคำนวณความเสี่ยงและออกคำแนะนำเชิงรุกด้านพฤติกรรม</p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Medical Reference Ranges Card -->
+                    <div class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-3">
+                        <h4 class="font-bold text-slate-800 text-sm flex items-center gap-2">
+                            <i class="fa-solid fa-notes-medical text-medical-500"></i> เกณฑ์ระดับค่าอ้างอิงทางการแพทย์
+                        </h4>
+                        <ul class="text-xs text-slate-500 space-y-2 divide-y divide-slate-100 pt-1">
+                            <li class="py-1.5 flex justify-between"><span class="font-medium text-slate-600">ความดันปกติ:</span> <span>ต่ำกว่า 120 / 80 mmHg</span></li>
+                            <li class="py-1.5 flex justify-between"><span class="font-medium text-slate-600">น้ำตาลก่อนอาหาร (FBS) ปกติ:</span> <span>70 - 100 mg/dL</span></li>
+                            <li class="py-1.5 flex justify-between"><span class="font-medium text-slate-600">คอเลสเตอรอลรวม ปกติ:</span> <span>ต่ำกว่า 200 mg/dL</span></li>
+                            <li class="py-1.5 flex justify-between"><span class="font-medium text-slate-600">Triglyceride ปกติ:</span> <span>ต่ำกว่า 150 mg/dL</span></li>
+                            <li class="py-1.5 flex justify-between"><span class="font-medium text-slate-600">HDL (ไขมันดี):</span> <span>ชาย > 40, หญิง > 50 mg/dL</span></li>
+                            <li class="py-1.5 flex justify-between"><span class="font-medium text-slate-600">LDL (ไขมันเลว) ปกติ:</span> <span>ต่ำกว่า 130 mg/dL</span></li>
+                        </ul>
+                    </div>
+                </div>
+
+                <!-- Input & Upload Area -->
+                <div class="lg:col-span-8 bg-white rounded-2xl shadow-sm border border-slate-100 p-6 space-y-6">
+                    <h3 class="font-bold text-slate-800 text-lg border-b pb-3 flex items-center gap-2">
+                        <i class="fa-solid fa-keyboard text-medical-500"></i> บันทึกรายละเอียดข้อมูลตรวจสุขภาพของคุณ
+                    </h3>
+
+                    <form id="lab-metrics-form" onsubmit="processAIAnalysis(event)" class="space-y-6">
+                        
+                        <!-- Group 1: Vitals & Blood Pressure -->
+                        <div class="space-y-4">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-medical-600 flex items-center gap-1.5">
+                                <span class="w-1.5 h-3 bg-medical-500 rounded-full"></span> 1. สัญญาณชีพเบื้องต้น (Vital Signs)
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">ความดันตัวบน SYS (mmHg) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="input-sys" placeholder="เช่น 120" required class="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">ความดันตัวล่าง DIA (mmHg) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="input-dia" placeholder="เช่น 80" required class="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">อัตราการเต้นของหัวใจ HR (ครั้ง/นาที)</label>
+                                    <input type="number" id="input-pulse" placeholder="เช่น 72 (ระบุหรือไม่ก็ได้)" class="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Group 2: Blood Glucose & Lipid Profiles -->
+                        <div class="space-y-4 pt-2">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-medical-600 flex items-center gap-1.5">
+                                <span class="w-1.5 h-3 bg-medical-500 rounded-full"></span> 2. ผลวิเคราะห์จากเลือดและไขมัน (Blood Tests & Lipids)
+                            </h4>
+                            <div class="grid grid-cols-1 md:grid-cols-3 gap-4">
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">ระดับน้ำตาล FBS (mg/dL) <span class="text-red-500">*</span></label>
+                                    <input type="number" id="input-fbs" placeholder="น้ำตาลในเลือด เช่น 95" required class="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">คอเลสเตอรอลรวม (Cholesterol) (mg/dL)</label>
+                                    <input type="number" id="input-chol" placeholder="เช่น 190 (ระบุหรือไม่ก็ได้)" class="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">ไตรกลีเซอไรด์ (Triglyceride) (mg/dL)</label>
+                                    <input type="number" id="input-tg" placeholder="เช่น 130 (ระบุหรือไม่ก็ได้)" class="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">ไขมันดี HDL (mg/dL)</label>
+                                    <input type="number" id="input-hdl" placeholder="เช่น 55 (ระบุหรือไม่ก็ได้)" class="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-600 mb-1">ไขมันเลว LDL (mg/dL)</label>
+                                    <input type="number" id="input-ldl" placeholder="เช่น 110 (ระบุหรือไม่ก็ได้)" class="w-full px-4 py-2 border border-slate-200 rounded-xl focus:ring-2 focus:ring-medical-500 focus:outline-none transition text-sm">
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Image Upload Area -->
+                        <div class="space-y-4 pt-2">
+                            <h4 class="text-xs font-bold uppercase tracking-wider text-medical-600 flex items-center gap-1.5">
+                                <span class="w-1.5 h-3 bg-medical-500 rounded-full"></span> 3. แนบไฟล์เอกสาร / รูปภาพใบรายงานผลการตรวจ (ทางเลือก)
+                            </h4>
+                            
+                            <!-- Upload Zone Box -->
+                            <div id="upload-zone" class="border-2 border-dashed border-sky-200 hover:border-sky-400 bg-sky-50/30 rounded-2xl p-6 text-center cursor-pointer transition relative">
+                                <input type="file" id="image-file" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer" onchange="previewUploadedImage(event)">
+                                <div class="space-y-2 pointer-events-none">
+                                    <i class="fa-solid fa-cloud-arrow-up text-sky-500 text-3xl"></i>
+                                    <p class="text-sm font-bold text-slate-700">อัปโหลดภาพรายงานผลการแพทย์</p>
+                                    <p class="text-xs text-slate-400">ลากไฟล์มาวางที่นี่ หรือคลิกเพื่อเปิดกล่องเลือกรูปภาพ</p>
+                                </div>
+                            </div>
+
+                            <!-- Preview Container (Initially Hidden) -->
+                            <div id="image-preview-container" class="hidden border border-slate-100 rounded-2xl p-4 bg-slate-50 flex flex-col md:flex-row items-center gap-4">
+                                <div class="w-32 h-32 bg-white rounded-lg border overflow-hidden flex items-center justify-center shrink-0">
+                                    <img id="image-preview" src="#" alt="ภาพผลตรวจของคุณ" class="max-w-full max-h-full object-contain">
+                                </div>
+                                <div class="text-slate-600 space-y-1 text-center md:text-left w-full">
+                                    <p class="text-sm font-semibold text-slate-700 truncate" id="file-name-text">filename.png</p>
+                                    <p class="text-xs text-slate-400">ขนาดภาพถูกตรวจรับและสแกนพร้อมนำข้อมูลลงระบบเรียบร้อย</p>
+                                    <button type="button" onclick="removeUploadedImage()" class="text-xs text-red-500 hover:text-red-700 font-semibold flex items-center justify-center md:justify-start gap-1">
+                                        <i class="fa-solid fa-times-circle"></i> ลบภาพออก
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+
+                        <!-- Submit Button / Action -->
+                        <div class="border-t pt-5 flex items-center justify-end">
+                            <button type="submit" class="w-full md:w-auto px-8 py-3.5 bg-gradient-to-r from-medical-500 to-medical-700 text-white font-bold rounded-xl shadow hover:from-medical-600 hover:to-medical-800 transition duration-200 flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-robot"></i> ประมวลผลระบบเฝ้าระวังด้วย AI (Analyze with AI)
+                            </button>
+                        </div>
+                    </form>
+                </div>
+            </div>
+        </section>
+
+        <!-- ============================================== -->
+        <!-- TAB 4: AI INTERPRETATION & PREVENTIVE REPORT -->
+        <!-- ============================================== -->
+        <section id="content-report" class="tab-content hidden space-y-6">
+            
+            <!-- Result Present Guard (If no analysis has run) -->
+            <div id="no-result-guard" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-12 text-center space-y-4">
+                <div class="w-20 h-20 bg-slate-50 text-slate-400 rounded-full mx-auto flex items-center justify-center">
+                    <i class="fa-solid fa-magnifying-glass-chart text-4xl"></i>
+                </div>
+                <h3 class="font-bold text-slate-700 text-lg">ยังไม่มีรายงานประเมินสภาวะสุขภาพ</h3>
+                <p class="text-sm text-slate-500 max-w-md mx-auto">
+                    โปรดกรอกข้อมูลสุขภาพและค่าแล็บของคุณได้ที่เมนู <strong class="text-medical-600">"ตรวจสุขภาพใหม่"</strong> เพื่อให้ปัญญาประดิษฐ์ประมวลผลความเสี่ยงของคุณเชิงรุก
+                </p>
+                <button onclick="switchTab('input')" class="px-6 py-2 bg-medical-600 text-white font-semibold rounded-lg hover:bg-medical-700 transition">
+                    ไปที่หน้ากรอกข้อมูล
+                </button>
+            </div>
+
+            <!-- Main Detailed Report Card (Shown after run) -->
+            <div id="report-active-box" class="hidden space-y-6">
+                <!-- PRINTABLE WRAPPER -->
+                <div id="printable-report" class="bg-white rounded-2xl shadow-sm border border-slate-100 p-6 md:p-8 space-y-8 print-card">
+                    
+                    <!-- Header Report (Print-Friendly) -->
+                    <div class="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-4 border-b-2 border-medical-100 pb-5">
+                        <div>
+                            <div class="flex items-center gap-2">
+                                <i class="fa-solid fa-shield-virus text-medical-600 text-3xl"></i>
+                                <h3 class="font-black text-slate-800 text-xl print-title">รายงานการประเมินสภาวะสุขภาพเชิงป้องกัน</h3>
+                            </div>
+                            <p class="text-xs text-slate-400 mt-1">ประมวลผลด้วยโมเดลวิเคราะห์เชิงป้องกันทางการแพทย์ (Preventive Clinical AI model v2.5)</p>
+                        </div>
+                        <div class="text-slate-500 text-xs sm:text-right">
+                            <p><strong>ผู้ประเมิน:</strong> <span id="rep-name">สมชาย มีสุข</span></p>
+                            <p><strong>วันที่ออกรายงาน:</strong> <span id="rep-date">27 พฤษภาคม 2569</span></p>
+                        </div>
+                    </div>
+
+                    <!-- Medical Disclaimer (CRITICAL & PROMINENT) -->
+                    <div class="bg-amber-50 border-l-4 border-amber-500 p-4 rounded-xl flex items-start gap-3">
+                        <i class="fa-solid fa-triangle-exclamation text-amber-600 text-xl shrink-0 mt-0.5"></i>
+                        <div class="space-y-1">
+                            <h4 class="font-bold text-amber-900 text-sm">ข้อเตือนและขอบเขตข้อจำกัดการใช้งาน (Medical Disclaimer)</h4>
+                            <p class="text-xs text-amber-800 leading-relaxed">
+                                การประเมินนี้เป็นเพียงการแปลผลและเฝ้าระวังโรคเบื้องต้นด้วยระบบปัญญาประดิษฐ์เพื่อการดูแลสุขภาพเชิงป้องกันเท่านั้น ไม่ใช่การวินิจฉัยโรคอย่างเป็นทางการของแพทย์ โปรดปรึกษาแพทย์ผู้เชี่ยวชาญหากพบค่าตรวจที่พ้นจากเกณฑ์อ้างอิงปกติเพื่อตรวจเพิ่มเติมอย่างละเอียด
+                            </p>
+                        </div>
+                    </div>
+
+                    <!-- Top Row: Risk Level Status (Overall Risk) -->
+                    <div class="grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+                        <!-- Left: Status Colored Box -->
+                        <div id="rep-risk-banner" class="lg:col-span-4 p-6 rounded-2xl flex flex-col items-center text-center justify-center space-y-3 border text-white transition-all duration-300">
+                            <span class="text-xs font-bold uppercase tracking-widest bg-white/20 px-3 py-1 rounded-full">สถานะภาพรวม</span>
+                            <i id="rep-risk-icon" class="fa-solid fa-circle-check text-5xl"></i>
+                            <h4 id="rep-risk-title" class="text-2xl font-black">ความเสี่ยงต่ำ / ปกติ</h4>
+                            <p id="rep-risk-desc" class="text-xs leading-relaxed opacity-95">สุขภาพของคุณอยู่ในเกณฑ์ดีมาก รักษาระดับนี้ไว้เสมอด้วยการดูแลโภชนาการที่ถูกต้อง</p>
+                        </div>
+
+                        <!-- Right: Detailed Variable Gauges -->
+                        <div class="lg:col-span-8 space-y-4">
+                            <h4 class="text-sm font-bold text-slate-800">การประเมินและแปลผลทีละตัวแปร (Detailed Metrics Assessment)</h4>
+                            
+                            <div class="space-y-3">
+                                <!-- Vital Signs Bar -->
+                                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                    <div class="flex justify-between items-center text-xs mb-1">
+                                        <span class="font-bold text-slate-700">ความดันโลหิต (SYS/DIA): <span id="lbl-val-bp">120/80</span> mmHg</span>
+                                        <span id="lbl-status-bp" class="font-semibold text-emerald-600">ปกติ</span>
+                                    </div>
+                                    <!-- Gauge Progress Bar -->
+                                    <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                                        <div id="bar-bp" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-500" style="width: 40%"></div>
+                                    </div>
+                                    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                                        <span>ต่ำ (&lt; 90)</span>
+                                        <span>ปกติ (90-120)</span>
+                                        <span>เสี่ยง (121-139)</span>
+                                        <span>สูง (&ge; 140)</span>
+                                    </div>
+                                </div>
+
+                                <!-- Sugar Bar -->
+                                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                    <div class="flex justify-between items-center text-xs mb-1">
+                                        <span class="font-bold text-slate-700">ระดับน้ำตาลในเลือดสะสมขณะอดอาหาร (FBS): <span id="lbl-val-fbs">95</span> mg/dL</span>
+                                        <span id="lbl-status-fbs" class="font-semibold text-emerald-600">ปกติ</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                                        <div id="bar-fbs" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-500" style="width: 50%"></div>
+                                    </div>
+                                    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                                        <span>ต่ำ (&lt; 70)</span>
+                                        <span>ปกติ (70-99)</span>
+                                        <span>ก้ำกึ่งเบาหวาน (100-125)</span>
+                                        <span>สูง (&ge; 126)</span>
+                                    </div>
+                                </div>
+
+                                <!-- Lipid Panel (Calculated from Cholestrol, HDL, etc.) -->
+                                <div class="bg-slate-50 p-4 rounded-xl border border-slate-100">
+                                    <div class="flex justify-between items-center text-xs mb-1">
+                                        <span class="font-bold text-slate-700">ระดับไขมันรวม (Total Cholesterol): <span id="lbl-val-chol">190</span> mg/dL</span>
+                                        <span id="lbl-status-chol" class="font-semibold text-emerald-600">ปกติ</span>
+                                    </div>
+                                    <div class="w-full bg-slate-200 h-2.5 rounded-full overflow-hidden">
+                                        <div id="bar-chol" class="bg-emerald-500 h-2.5 rounded-full transition-all duration-500" style="width: 60%"></div>
+                                    </div>
+                                    <div class="flex justify-between text-[10px] text-slate-400 mt-1">
+                                        <span>เหมาะสม (&lt; 200)</span>
+                                        <span>ก้ำกึ่งสูง (200-239)</span>
+                                        <span>สูงอันตราย (&ge; 240)</span>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Preventive Advice & Lifestyle Guidance -->
+                    <div class="space-y-4">
+                        <h4 class="font-bold text-slate-800 text-lg border-b pb-2 flex items-center gap-2 text-medical-700">
+                            <i class="fa-solid fa-hand-holding-medical"></i> แนวทางการปฏิบัติตนและการป้องกันโรค (Preventive Guidelines)
+                        </h4>
+                        
+                        <div class="grid grid-cols-1 md:grid-cols-3 gap-6">
+                            <!-- Diet Section -->
+                            <div class="bg-sky-50/40 border border-sky-100 p-5 rounded-2xl space-y-2">
+                                <h5 class="font-bold text-sky-900 text-sm flex items-center gap-2">
+                                    <i class="fa-solid fa-wheat-awn text-sky-600"></i> การปรับปรุงอาหารและโภชนาการ
+                                </h5>
+                                <p id="adv-diet" class="text-xs text-slate-600 leading-relaxed">
+                                    ลดการรับประทานแป้งขัดสี น้ำตาล และอาหารแปรรูป รับประทานผักที่มีกากใยสูงอย่างน้อยวันละ 400 กรัม เน้นโปรตีนจากปลาและถั่ว เพื่อความสมดุล
+                                </p>
+                            </div>
+
+                            <!-- Exercise Section -->
+                            <div class="bg-emerald-50/40 border border-emerald-100 p-5 rounded-2xl space-y-2">
+                                <h5 class="font-bold text-emerald-900 text-sm flex items-center gap-2">
+                                    <i class="fa-solid fa-person-running text-emerald-600"></i> กิจกรรมทางกายและการออกกำลังกาย
+                                </h5>
+                                <p id="adv-exercise" class="text-xs text-slate-600 leading-relaxed">
+                                    ควรออกกำลังกายแบบคาร์ดิโออย่างสม่ำเสมอ เช่น เดินเร็ว วิ่ง หรือปั่นจักรยาน 150 นาทีต่อสัปดาห์ เพื่อเพิ่มปริมาณไขมันดี (HDL) ในเส้นเลือด
+                                </p>
+                            </div>
+
+                            <!-- Warning Signals Section -->
+                            <div class="bg-rose-50/40 border border-rose-100 p-5 rounded-2xl space-y-2">
+                                <h5 class="font-bold text-rose-900 text-sm flex items-center gap-2">
+                                    <i class="fa-solid fa-triangle-exclamation text-rose-600"></i> สัญญาณเสี่ยงที่ต้องพบแพทย์ทันที
+                                </h5>
+                                <p id="adv-warning" class="text-xs text-slate-600 leading-relaxed">
+                                    ระวังอาการปวดหน้าอกอย่างรุนแรง ปวดศีรษะตุบๆ บริเวณท้ายทอย ตาพร่ามัวเฉียบพลัน หรือกระหายน้ำผิดปกติ ปัสสาวะบ่อยผิดสังเกตในช่วงกลางคืน
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Visual Attachment (Render if picture uploaded) -->
+                    <div id="rep-attachment-box" class="hidden space-y-3 border-t pt-5">
+                        <h4 class="font-bold text-slate-800 text-sm">เอกสาร/รูปภาพผลการวิจัยแนบประกอบ:</h4>
+                        <div class="max-w-md border border-slate-200 rounded-xl overflow-hidden p-2 bg-slate-50 flex items-center justify-center">
+                            <img id="rep-attachment-img" src="" alt="ภาพใบตรวจผล" class="max-h-60 rounded">
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Print Report button -->
+                <div class="flex items-center justify-end gap-3 no-print">
+                    <button onclick="switchTab('input')" class="px-5 py-2.5 border border-slate-200 text-slate-600 rounded-xl hover:bg-slate-50 font-semibold text-sm transition">
+                        <i class="fa-solid fa-arrow-left"></i> ย้อนกลับไปแก้ไข
+                    </button>
+                    <button onclick="printReport()" class="px-6 py-2.5 bg-slate-800 text-white rounded-xl hover:bg-slate-900 font-bold text-sm shadow transition flex items-center gap-2">
+                        <i class="fa-solid fa-print"></i> พิมพ์ผลรายงาน / บันทึก PDF (Print Report)
+                    </button>
+                </div>
+            </div>
+        </section>
+    </main>
+
+    <!-- LOADING SPINNER MODAL (PROCESSED OVERLAY) -->
+    <div id="loading-overlay" class="fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-[100] hidden flex items-center justify-center">
+        <div class="bg-white rounded-3xl p-8 max-w-sm w-full mx-4 shadow-2xl flex flex-col items-center text-center space-y-4">
+            <div class="lds-ring"><div></div><div></div><div></div><div></div></div>
+            <div class="space-y-1">
+                <h4 class="font-bold text-slate-800 text-lg">กำลังประมวลผลระบบด้วย AI...</h4>
+                <p class="text-xs text-slate-400 leading-relaxed">ปัญญาประดิษฐ์กำลังอ่านผลแล็บ ทำการแมปข้อมูลอ้างอิง และประเมินโอกาสความเสี่ยงโรคเชิงป้องกันเชิงรุก</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- FOOTER / CREDIT ZONE -->
+    <footer class="bg-slate-900 text-slate-400 py-6 border-t border-slate-800 no-print">
+        <div class="container mx-auto px-4 flex flex-col md:flex-row justify-between items-center gap-4 text-center md:text-left">
+            <div>
+                <h5 class="text-sm font-bold text-white mb-1">ระบบแปลผลตรวจสุขภาพเบื้องต้นด้วยปัญญาประดิษฐ์ (AI-Powered Health Interpreter)</h5>
+                <p class="text-[11px] text-slate-500">โครงงานเพื่อการประเมินสภาวะสุขภาพเชิงป้องกันและการเฝ้าระวังโรคเรื้อรังเชิงรุก</p>
+            </div>
+            <div class="text-[11px] md:text-right text-slate-500">
+                <p>กลุ่มพัฒนา: <span class="text-slate-300">กลุ่มวิจัยเทคโนโลยีสุขภาพเยาวชน (ระดับชั้นมัธยมศึกษา)</span></p>
+                <p class="mt-0.5">พฒนาขึ้นเพื่อการศึกษาด้าน Health Informatics และ Computer Science</p>
+            </div>
+        </div>
+    </footer>
+
+    <!-- JAVASCRIPT LOGIC -->
+    <script>
+        // STATE MANAGEMENT (ข้อมูลและประวัติในเซสชัน)
+        let state = {
+            profile: {
+                name: "นายสมชาย ใจดี",
+                age: 45,
+                blood: "O",
+                disease: "ความดันโลหิตสูงระดับเริ่มต้น",
+                allergy: "ไม่พบข้อมูลการแพ้ยา",
+                meds: "Enalapril (5mg) วันละ 1 เม็ด"
+            },
+            history: [
+                {
+                    date: "12 มี.ค. 2026",
+                    sys: 135,
+                    dia: 85,
+                    fbs: 104,
+                    chol: 215,
+                    riskText: "เสี่ยงปานกลาง",
+                    riskLevel: "warning"
+                },
+                {
+                    date: "08 ก.ย. 2025",
+                    sys: 124,
+                    dia: 81,
+                    fbs: 98,
+                    chol: 195,
+                    riskText: "ปกติ",
+                    riskLevel: "safe"
+                }
+            ],
+            currentAnalysis: null,
+            uploadedImage: null
+        };
+
+        // เริ่มต้นการทำงานของเว็บแอปพลิเคชัน
+        window.addEventListener('DOMContentLoaded', () => {
+            renderProfile();
+            renderHistoryTable();
+            updateDashboardWidgets();
+        });
+
+        // 1. ฟังก์ชันเปลี่ยนแท็บหน้าจอ (Tab Navigation)
+        function switchTab(tabName) {
+            // ซ่อนคอนเทนต์ทั้งหมด
+            document.querySelectorAll('.tab-content').forEach(element => {
+                element.classList.add('hidden');
+            });
+            // แสดงเฉพาะแท็บที่เลือก
+            document.getElementById(`content-${tabName}`).classList.remove('hidden');
+
+            // เปลี่ยนสถานะสีปุ่มแท็บ
+            document.querySelectorAll('.tab-btn').forEach(btn => {
+                btn.classList.remove('bg-medical-600', 'text-white');
+                btn.classList.add('text-medical-200', 'hover:text-white');
+            });
+            // อัปเดตเฉพาะปุ่มหลัก
+            const activeBtn = document.getElementById(`tab-${tabName}`);
+            activeBtn.classList.add('bg-medical-600', 'text-white');
+            activeBtn.classList.remove('text-medical-200', 'hover:text-white');
+            
+            // เลื่อนขึ้นไปด้านบนสุด
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // 2. ฟังก์ชันเรนเดอร์ข้อมูลผู้ใช้เข้าสู่แบบฟอร์มและแดชบอร์ด
+        function renderProfile() {
+            // กรอกค่าฟอร์มแก้ไขข้อมูลผู้ใช้
+            document.getElementById('prof-name').value = state.profile.name;
+            document.getElementById('prof-age').value = state.profile.age;
+            document.getElementById('prof-blood').value = state.profile.blood;
+            document.getElementById('prof-disease').value = state.profile.disease;
+            document.getElementById('prof-allergy').value = state.profile.allergy;
+            document.getElementById('prof-meds').value = state.profile.meds;
+
+            // แสดงผลบนหน้าแรก (Dashboard)
+            document.getElementById('dash-patient-name').innerText = state.profile.name;
+            document.getElementById('dash-patient-age').innerText = state.profile.age;
+            document.getElementById('dash-patient-blood').innerText = state.profile.blood;
+            document.getElementById('dash-patient-disease').innerText = state.profile.disease || "-";
+            document.getElementById('dash-patient-allergy').innerText = state.profile.allergy || "-";
+        }
+
+        // 3. ฟังก์ชันบันทึกข้อมูลส่วนตัว (Profile Form Submit)
+        function saveProfile(e) {
+            e.preventDefault();
+            
+            state.profile.name = document.getElementById('prof-name').value;
+            state.profile.age = parseInt(document.getElementById('prof-age').value);
+            state.profile.blood = document.getElementById('prof-blood').value;
+            state.profile.disease = document.getElementById('prof-disease').value;
+            state.profile.allergy = document.getElementById('prof-allergy').value;
+            state.profile.meds = document.getElementById('prof-meds').value;
+
+            renderProfile();
+            updateDashboardWidgets();
+
+            // แสดงกล่องแจ้งเตือนการบันทึกสำเร็จ
+            showNotification("บันทึกข้อมูลส่วนตัวเรียบร้อยแล้ว");
+            switchTab('dashboard');
+        }
+
+        // 4. แสดงภาพตัวอย่างผลการอัปโหลด (Image Upload Preview)
+        function previewUploadedImage(event) {
+            const file = event.target.files[0];
+            if (file) {
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    state.uploadedImage = e.target.result;
+                    document.getElementById('image-preview').src = e.target.result;
+                    document.getElementById('file-name-text').innerText = file.name;
+                    
+                    // สลับการมองเห็นกล่องอัปโหลด/พรีวิว
+                    document.getElementById('upload-zone').classList.add('hidden');
+                    document.getElementById('image-preview-container').classList.remove('hidden');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // 5. ลบรูปภาพที่อัปโหลดออก
+        function removeUploadedImage() {
+            state.uploadedImage = null;
+            document.getElementById('image-file').value = "";
+            document.getElementById('upload-zone').classList.remove('hidden');
+            document.getElementById('image-preview-container').classList.add('hidden');
+        }
+
+        // 6. ฟังก์ชันสำหรับการเคลียร์ภาพทั้งหมดหลังวิเคราะห์
+        function resetUploadArea() {
+            removeUploadedImage();
+        }
+
+        // 7. ฟังก์ชันประมวลผลแล็บด้วย AI (AI Assessment Logic)
+        function processAIAnalysis(e) {
+            e.preventDefault();
+
+            // ดึงค่าผลตรวจจากฟอร์ม
+            const sys = parseInt(document.getElementById('input-sys').value);
+            const dia = parseInt(document.getElementById('input-dia').value);
+            const pulse = document.getElementById('input-pulse').value ? parseInt(document.getElementById('input-pulse').value) : null;
+            const fbs = parseInt(document.getElementById('input-fbs').value);
+            const chol = document.getElementById('input-chol').value ? parseInt(document.getElementById('input-chol').value) : null;
+            const tg = document.getElementById('input-tg').value ? parseInt(document.getElementById('input-tg').value) : null;
+            const hdl = document.getElementById('input-hdl').value ? parseInt(document.getElementById('input-hdl').value) : null;
+            const ldl = document.getElementById('input-ldl').value ? parseInt(document.getElementById('input-ldl').value) : null;
+
+            // เปิดแสดงวงล้อหมุนโหลด AI
+            document.getElementById('loading-overlay').classList.remove('hidden');
+
+            setTimeout(() => {
+                // ปิดหน้าจอโหลดหลังจากผ่านไป 1.5 วินาที
+                document.getElementById('loading-overlay').classList.add('hidden');
+
+                // เริ่มขั้นตอนแปลงผลลัพธ์
+                const analysisResult = evaluateHealthRisk(sys, dia, fbs, chol, tg, hdl, ldl);
+                state.currentAnalysis = analysisResult;
+
+                // เพิ่มผลนี้ลงในตารางประวัติสุขภาพ (จำลอง)
+                const today = new Date();
+                const thaiMonth = ["ม.ค.", "ก.พ.", "มี.ค.", "เม.ย.", "พ.ค.", "มิ.ย.", "ก.ค.", "ส.ค.", "ก.ย.", "ต.ค.", "พ.ย.", "ธ.ค."];
+                const formattedDate = `${today.getDate()} ${thaiMonth[today.getMonth()]} ${today.getFullYear() + 543}`;
+                
+                state.history.unshift({
+                    date: formattedDate,
+                    sys: sys,
+                    dia: dia,
+                    fbs: fbs,
+                    chol: chol || "-",
+                    riskText: analysisResult.overallRiskText,
+                    riskLevel: analysisResult.overallRiskClass
+                });
+
+                // อัปเดตข้อมูล UI ทั่วไป
+                renderHistoryTable();
+                updateDashboardWidgets();
+                renderAIReport(analysisResult, formattedDate);
+
+                // สลับไปยังหน้าแปลผล
+                switchTab('report');
+                
+                // รีเซ็ตไฟล์และรูปภาพอัปโหลด
+                resetUploadArea();
+                document.getElementById('lab-metrics-form').reset();
+
+            }, 1500);
+        }
+
+        // 8. ฟังก์ชันคำนวณและประเมินระดับความเสี่ยงตามหลักเกณฑ์ทางการแพทย์เชิงลึก
+        function evaluateHealthRisk(sys, dia, fbs, chol, tg, hdl, ldl) {
+            let riskPoints = 0;
+            let feedback = {
+                bpStatus: "ปกติ", bpColor: "text-emerald-500", bpPercent: 40,
+                fbsStatus: "ปกติ", fbsColor: "text-emerald-500", fbsPercent: 40,
+                cholStatus: "ปกติ", cholColor: "text-emerald-500", cholPercent: 40,
+                overallRiskText: "ความเสี่ยงต่ำ / ปกติ",
+                overallRiskClass: "safe", // safe | warning | danger
+                dietAdvice: "", exerciseAdvice: "", warningAdvice: ""
+            };
+
+            // 8.1 ประเมินระดับความดันโลหิต
+            if (sys >= 140 || dia >= 90) {
+                feedback.bpStatus = "ความดันโลหิตสูง (High BP)";
+                feedback.bpColor = "text-risk-danger font-bold";
+                feedback.bpPercent = 90;
+                riskPoints += 3;
+            } else if ((sys >= 120 && sys <= 139) || (dia >= 80 && dia <= 89)) {
+                feedback.bpStatus = "ความดันโลหิตเริ่มสูง (Pre-hypertension)";
+                feedback.bpColor = "text-risk-warning font-bold";
+                feedback.bpPercent = 65;
+                riskPoints += 1.5;
+            } else {
+                feedback.bpStatus = "ปกติ";
+                feedback.bpColor = "text-risk-safe font-bold";
+                feedback.bpPercent = 35;
+            }
+
+            // 8.2 ประเมินระดับน้ำตาลในเลือด FBS
+            if (fbs >= 126) {
+                feedback.fbsStatus = "ค่าอยู่ในเกณฑ์เบาหวาน (Diabetes)";
+                feedback.fbsColor = "text-risk-danger font-bold";
+                feedback.fbsPercent = 90;
+                riskPoints += 3;
+            } else if (fbs >= 100 && fbs <= 125) {
+                feedback.fbsStatus = "ระดับน้ำตาลก้ำกึ่งเบาหวาน (Pre-diabetes)";
+                feedback.fbsColor = "text-risk-warning font-bold";
+                feedback.fbsPercent = 68;
+                riskPoints += 1.5;
+            } else {
+                feedback.fbsStatus = "ปกติ";
+                feedback.fbsColor = "text-risk-safe font-bold";
+                feedback.fbsPercent = 35;
+            }
+
+            // 8.3 ประเมินระดับไขมันคอเลสเตอรอล
+            if (chol) {
+                if (chol >= 240) {
+                    feedback.cholStatus = "สูงอันตราย (High Cholesterol)";
+                    feedback.cholColor = "text-risk-danger font-bold";
+                    feedback.cholPercent = 90;
+                    riskPoints += 2;
+                } else if (chol >= 200 && chol <= 239) {
+                    feedback.cholStatus = "ค่อนข้างสูง (Borderline High)";
+                    feedback.cholColor = "text-risk-warning font-bold";
+                    feedback.cholPercent = 65;
+                    riskPoints += 1;
+                } else {
+                    feedback.cholStatus = "ปกติเหมาะสม";
+                    feedback.cholColor = "text-risk-safe font-bold";
+                    feedback.cholPercent = 35;
+                }
+            } else {
+                feedback.cholStatus = "ไม่ได้ระบุ";
+                feedback.cholColor = "text-slate-400";
+                feedback.cholPercent = 0;
+            }
+
+            // 8.4 สรุปคะแนนภาพรวมความเสี่ยง AI
+            if (riskPoints >= 4) {
+                feedback.overallRiskText = "ระดับความเสี่ยงสูง (High Risk)";
+                feedback.overallRiskClass = "danger";
+                feedback.dietAdvice = "หลีกเลี่ยงอาหารที่มีปริมาณเกลือและโซเดียมสูงขั้นเด็ดขาด จำกัดปริมาณการรับประทานแป้งและเครื่องดื่มผสมน้ำตาลทุกประเภท เน้นการทานเนื้อสัตว์ไขมันต่ำประเภทต้ม นึ่ง อบ และทานผักใบเขียวเป็นมื้อหลัก";
+                feedback.exerciseAdvice = "ควรหลีกเลี่ยงการออกกำลังกายที่ออกแรงมากหรือเบ่งกล้ามเนื้อ ให้หันมาเน้นการเดินเล่นแบบผ่อนคลาย เดินทรงตัวในน้ำ เป็นเวลา 20-30 นาทีต่อวัน และควรพบแพทย์เพื่อประเมินสมรรถภาพก่อนเริ่มต้นออกกำลังกายอย่างจริงจัง";
+                feedback.warningAdvice = "ระวังอาการที่อาจเป็นอันตรายเฉียบพลัน เช่น แน่นปวดหน้าอกราวกับโดนบีบ ร้าวไปถึงกรามหรือแขนซ้าย, อ่อนแรงครึ่งซีก ปากเบี้ยวเฉียบพลัน, ปวดหัวอย่างรุนแรงร่วมกับการมองเห็นไม่ชัดเจน หากพบนั่นคือข้อบ่งชี้ทางการแพทย์ฉุกเฉิน";
+            } else if (riskPoints >= 1.5) {
+                feedback.overallRiskText = "ระดับความเสี่ยงปานกลาง (Moderate Risk)";
+                feedback.overallRiskClass = "warning";
+                feedback.dietAdvice = "จำกัดปริมาณเครื่องดื่มรสหวาน ของทอด ของมัน ลดการใช้สารเคมีปรุงแต่งรสชาติอาหารในครัวเรือน หันมารับประทานอาหารที่ใช้กรรมวิธีการปรุงแบบธรรมชาติไม่ขัดสี เช่น ข้าวกล้อง พืชผักและโปรตีนที่ไม่ติดไขมัน";
+                feedback.exerciseAdvice = "ส่งเสริมกิจกรรมแอโรบิกปานกลาง เช่น เดินเร็วต่อเนื่อง จ็อกกิ้งช้าๆ หรือว่ายน้ำ เป็นเวลา 30 นาทีต่อวัน อย่างน้อย 5 วันต่อสัปดาห์ เพื่อกระตุ้นการดูดซึมกลูโคสและไขมันเลวในร่างกายให้ดีขึ้น";
+                feedback.warningAdvice = "เฝ้าระวังสังเกตหากพบปัสสาวะบ่อยในตอนกลางคืน ดื่มน้ำเท่าไหร่ก็ยังคอแห้งกระหายน้ำตลอดเวลา แผลหายช้าผิดปกติ หรือเหนื่อยง่ายเมื่อขยับตัวเพียงเล็กน้อย หากมีให้หาโอกาสไปปรึกษาแพทย์";
+            } else {
+                feedback.overallRiskText = "ระดับปกติ / สุขภาพดีเชิงป้องกัน (Normal - Low Risk)";
+                feedback.overallRiskClass = "safe";
+                feedback.dietAdvice = "รับประทานอาหารครบ 5 หมู่ตามหลักโภชนบัญญัติ เน้นสัดส่วนแบบจานสุขภาพ (ผัก 2 ส่วน, คาร์โบไฮเดรตเชิงซ้อน 1 ส่วน, โปรตีนชั้นดีไขมันต่ำ 1 ส่วน) และรักษาสมดุลปริมาณแคลอรี่ให้เหมาะกับกิจกรรมชีวิตประจำวัน";
+                feedback.exerciseAdvice = "คงการออกกำลังกายที่ดีของคุณต่อไป แนะนำกระตุ้นกล้ามเนื้อด้วยการสร้างแรงต้าน (Weight Training) ควบคู่กับการคาร์ดิโอ เพื่อสร้างเตาเผาผลาญพลังงานที่ดีขึ้น และคงความแข็งแกร่งของระบบหลอดเลือดและหัวใจ";
+                feedback.warningAdvice = "แม้จะมีผลการตรวจที่ปกติ แนะนำให้ทำความเข้าใจอาการของโรคทางเมตาบอลิกอย่างสม่ำเสมอ และหมั่นตรวจสุขภาพเป็นประจำอย่างน้อยปีละ 1 ครั้ง หรือประเมินในรอบ 6 เดือนเพื่อเฝ้าระวังเชิงป้องกันอย่างต่อเนื่อง";
+            }
+
+            // แนบค่าดิบไปด้วยเพื่อนำไปแสดงผลบนหน้าจอแล็บ
+            feedback.sys = sys;
+            feedback.dia = dia;
+            feedback.fbs = fbs;
+            feedback.chol = chol;
+
+            return feedback;
+        }
+
+        // 9. ฟังก์ชันเรนเดอร์เอกสารรายงานการประเมิน AI (AI Report Renderer)
+        function renderAIReport(data, reportDate) {
+            // ลบรหัสระงับรายงานออก
+            document.getElementById('no-result-guard').classList.add('hidden');
+            document.getElementById('report-active-box').classList.remove('hidden');
+
+            // ใส่ค่าข้อมูลลงไปในเอกสาร
+            document.getElementById('rep-name').innerText = state.profile.name;
+            document.getElementById('rep-date').innerText = reportDate;
+
+            // ค่าวิเคราะห์ทีละตัวแปร
+            document.getElementById('lbl-val-bp').innerText = `${data.sys}/${data.dia}`;
+            document.getElementById('lbl-status-bp').innerText = data.bpStatus;
+            document.getElementById('lbl-status-bp').className = `font-semibold ${data.bpColor}`;
+            document.getElementById('bar-bp').style.width = `${data.bpPercent}%`;
+            // เปลี่ยนสีแทบความคืบหน้าตามความรุนแรง
+            setProgressBarColor('bar-bp', data.bpPercent);
+
+            document.getElementById('lbl-val-fbs').innerText = data.fbs;
+            document.getElementById('lbl-status-fbs').innerText = data.fbsStatus;
+            document.getElementById('lbl-status-fbs').className = `font-semibold ${data.fbsColor}`;
+            document.getElementById('bar-fbs').style.width = `${data.fbsPercent}%`;
+            setProgressBarColor('bar-fbs', data.fbsPercent);
+
+            if (data.chol) {
+                document.getElementById('lbl-val-chol').innerText = data.chol;
+                document.getElementById('lbl-status-chol').innerText = data.cholStatus;
+                document.getElementById('lbl-status-chol').className = `font-semibold ${data.cholColor}`;
+                document.getElementById('bar-chol').style.width = `${data.cholPercent}%`;
+                setProgressBarColor('bar-chol', data.cholPercent);
+            } else {
+                document.getElementById('lbl-val-chol').innerText = "-";
+                document.getElementById('lbl-status-chol').innerText = "ไม่ได้ระบุ";
+                document.getElementById('lbl-status-chol').className = "text-slate-400";
+                document.getElementById('bar-chol').style.width = "0%";
+            }
+
+            // ปรับแต่ง Banner ส่วนความเสี่ยงภาพรวม
+            const banner = document.getElementById('rep-risk-banner');
+            const icon = document.getElementById('rep-risk-icon');
+            const title = document.getElementById('rep-risk-title');
+            const desc = document.getElementById('rep-risk-desc');
+
+            if (data.overallRiskClass === 'safe') {
+                banner.className = "lg:col-span-4 p-6 rounded-2xl flex flex-col items-center text-center justify-center space-y-3 border border-emerald-200 bg-emerald-600 text-white";
+                icon.className = "fa-solid fa-circle-check text-5xl";
+                title.innerText = "ความเสี่ยงต่ำ / ปกติ";
+                desc.innerText = "สุขภาพโดยรวมของคุณอยู่ในเกณฑ์ปกติและทำงานได้ดี มีคะแนนรวมเชิงป้องกันสูง ควรรักษาวงจรวิถีชีวิตเพื่อสุขภาพดีต่อเนื่อง";
+            } else if (data.overallRiskClass === 'warning') {
+                banner.className = "lg:col-span-4 p-6 rounded-2xl flex flex-col items-center text-center justify-center space-y-3 border border-amber-200 bg-amber-500 text-white";
+                icon.className = "fa-solid fa-triangle-exclamation text-5xl";
+                title.innerText = "ความเสี่ยงปานกลาง";
+                desc.innerText = "เริ่มพบค่าน้ำตาลหรือระดับความดันที่ก้ำกึ่งพ้นนอกเกณฑ์ปกติ คุณสามารถใช้โอกาสนี้ในการปรับพฤติกรรมเพื่อฟื้นฟูสุขภาพให้กลับมาเป็นปกติได้โดยยังไม่ต้องรับประทานยา";
+            } else if (data.overallRiskClass === 'danger') {
+                banner.className = "lg:col-span-4 p-6 rounded-2xl flex flex-col items-center text-center justify-center space-y-3 border border-red-200 bg-red-600 text-white";
+                icon.className = "fa-solid fa-shield-virus text-5xl";
+                title.innerText = "ความเสี่ยงสูง";
+                desc.innerText = "พบสัญญาณเตือนค่าแล็บที่หลุดเกณฑ์ความเสี่ยงทางพยาธิวิทยา แนะนำให้เข้าพบแพทย์ผู้เชี่ยวชาญเพื่อรับคำปรึกษา แผนวินิจฉัย และการสืบค้นที่ถูกต้อง";
+            }
+
+            // คำแนะนำเชิงป้องกัน
+            document.getElementById('adv-diet').innerText = data.dietAdvice;
+            document.getElementById('adv-exercise').innerText = data.exerciseAdvice;
+            document.getElementById('adv-warning').innerText = data.warningAdvice;
+
+            // ตรวจสอบพฤติกรรมและเอกสารแนบ (Image Attachment)
+            const attachmentBox = document.getElementById('rep-attachment-box');
+            if (state.uploadedImage) {
+                document.getElementById('rep-attachment-img').src = state.uploadedImage;
+                attachmentBox.classList.remove('hidden');
+            } else {
+                attachmentBox.classList.add('hidden');
+            }
+        }
+
+        // ตัวช่วยสำหรับตั้งค่าความปลอดภัยของสีระดับเกณฑ์
+        function setProgressBarColor(barId, percent) {
+            const bar = document.getElementById(barId);
+            bar.className = "h-2.5 rounded-full transition-all duration-500";
+            if (percent <= 45) {
+                bar.classList.add('bg-emerald-500');
+            } else if (percent <= 75) {
+                bar.classList.add('bg-amber-500');
+            } else {
+                bar.classList.add('bg-red-500');
+            }
+        }
+
+        // 10. อัปเดตข้อมูลบนวิดเจ็ตหน้าแรกของแดชบอร์ด
+        function updateDashboardWidgets() {
+            // คำนวณคะแนนสุขภาพเชิงป้องกันตามสภาวะ
+            let score = 95;
+            let levelText = "สุขภาพดีเยี่ยม";
+            let barColorClass = "from-teal-500 to-medical-500";
+
+            if (state.history.length > 0) {
+                const last = state.history[0];
+                
+                // กำหนดคะแนนขึ้นอยู่กับประวัติล่าสุดที่ได้ตรวจสอบ
+                if (last.riskLevel === 'danger') {
+                    score = 55;
+                    levelText = "ควรเพิ่มการระวังพิเศษ";
+                    barColorClass = "from-rose-500 to-red-600";
+                } else if (last.riskLevel === 'warning') {
+                    score = 75;
+                    levelText = "เสี่ยงระดับเฝ้าระวัง";
+                    barColorClass = "from-amber-400 to-amber-600";
+                } else {
+                    score = 92;
+                    levelText = "สุขภาพดีเยี่ยม";
+                    barColorClass = "from-teal-500 to-emerald-500";
+                }
+
+                // กรอกข้อมูลแผงผลการประเมินล่าสุด
+                document.getElementById('dash-record-date').innerText = `ตรวจเมื่อวันที่: ${last.date}`;
+                document.getElementById('dash-val-bp').innerText = `${last.sys}/${last.dia}`;
+                document.getElementById('dash-val-fbs').innerText = last.fbs;
+                document.getElementById('dash-val-chol').innerText = last.chol;
+                
+                const riskSpan = document.getElementById('dash-val-risk');
+                riskSpan.innerText = last.riskText;
+                if (last.riskLevel === 'safe') {
+                    riskSpan.className = "text-sm font-bold block text-emerald-600";
+                } else if (last.riskLevel === 'warning') {
+                    riskSpan.className = "text-sm font-bold block text-amber-500";
+                } else {
+                    riskSpan.className = "text-sm font-bold block text-red-500";
+                }
+            } else {
+                // หากยังไม่มีประวัติ
+                document.getElementById('dash-record-date').innerText = "ตรวจเมื่อวันที่: ยังไม่มีประวัติ";
+                document.getElementById('dash-val-bp').innerText = "-";
+                document.getElementById('dash-val-fbs').innerText = "-";
+                document.getElementById('dash-val-chol').innerText = "-";
+                document.getElementById('dash-val-risk').innerText = "ยังไม่มีข้อมูล";
+                document.getElementById('dash-val-risk').className = "text-sm font-bold block text-slate-400";
+            }
+
+            // บันทึกและอนิเมชันคะแนนลงเกจ
+            document.getElementById('dash-health-score').innerText = score;
+            
+            const scoreLvl = document.getElementById('dash-health-level');
+            scoreLvl.innerText = levelText;
+            if (score >= 90) {
+                scoreLvl.className = "px-3 py-1 bg-emerald-100 text-emerald-800 font-semibold rounded-lg text-sm";
+            } else if (score >= 70) {
+                scoreLvl.className = "px-3 py-1 bg-amber-100 text-amber-800 font-semibold rounded-lg text-sm";
+            } else {
+                scoreLvl.className = "px-3 py-1 bg-red-100 text-red-800 font-semibold rounded-lg text-sm";
+            }
+
+            const bar = document.getElementById('dash-score-bar');
+            bar.className = `bg-gradient-to-r ${barColorClass} h-3.5 rounded-full transition-all duration-1000`;
+            bar.style.width = `${score}%`;
+        }
+
+        // 11. ฟังก์ชันเรนเดอร์ตารางผลตรวจสุขภาพย้อนหลัง
+        function renderHistoryTable() {
+            const tableBody = document.getElementById('history-table-body');
+            tableBody.innerHTML = "";
+
+            if (state.history.length === 0) {
+                tableBody.innerHTML = `
+                    <tr>
+                        <td colspan="6" class="px-4 py-8 text-center text-slate-400 text-xs">
+                            <i class="fa-solid fa-folder-open text-2xl block mb-2"></i> ไม่พบประวัติผลตรวจสุขภาพในขณะนี้
+                        </td>
+                    </tr>
+                `;
+                return;
+            }
+
+            state.history.forEach((item, index) => {
+                let badgeClass = "bg-emerald-100 text-emerald-800";
+                if (item.riskLevel === "warning") badgeClass = "bg-amber-100 text-amber-800";
+                if (item.riskLevel === "danger") badgeClass = "bg-red-100 text-red-800";
+
+                const tr = document.createElement('tr');
+                tr.className = "hover:bg-slate-50 transition duration-150";
+                tr.innerHTML = `
+                    <td class="px-4 py-3.5 font-semibold text-slate-800 text-xs">${item.date}</td>
+                    <td class="px-4 py-3.5 text-xs">${item.sys}/${item.dia} <span class="text-[10px] text-slate-400">mmHg</span></td>
+                    <td class="px-4 py-3.5 text-xs">${item.fbs} <span class="text-[10px] text-slate-400">mg/dL</span></td>
+                    <td class="px-4 py-3.5 text-xs">${item.chol} <span class="text-[10px] text-slate-400">mg/dL</span></td>
+                    <td class="px-4 py-3.5 text-center">
+                        <span class="px-2 py-1 rounded-full text-[10px] font-bold ${badgeClass}">
+                            ${item.riskText}
+                        </span>
+                    </td>
+                    <td class="px-4 py-3.5 text-right">
+                        <button onclick="viewSpecificHistory(${index})" class="text-medical-600 hover:text-medical-800 font-bold text-xs inline-flex items-center gap-1">
+                            <i class="fa-solid fa-file-invoice"></i> เรียกดูผล AI
+                        </button>
+                    </td>
+                `;
+                tableBody.appendChild(tr);
+            });
+        }
+
+        // 12. เรียกดูผลการตรวจประวัติเฉพาะบรรทัด
+        function viewSpecificHistory(index) {
+            const historyItem = state.history[index];
+            const result = evaluateHealthRisk(historyItem.sys, historyItem.dia, historyItem.fbs, historyItem.chol !== "-" ? historyItem.chol : null);
+            renderAIReport(result, historyItem.date);
+            switchTab('report');
+        }
+
+        // 13. ฟังก์ชันลบประวัติสุขภาพทั้งหมดออก
+        function clearHistory() {
+            if (confirm("คุณแน่ใจหรือไม่ว่าต้องการลบประวัติการตรวจสุขภาพย้อนหลังทั้งหมด? (ไม่สามารถย้อนกลับได้)")) {
+                state.history = [];
+                renderHistoryTable();
+                updateDashboardWidgets();
+                showNotification("ล้างข้อมูลประวัติเรียบร้อยแล้ว");
+            }
+        }
+
+        // 14. ระบบจำลองส่งข้อความแจ้งเตือน (Custom Toast Notification Box)
+        function showNotification(message) {
+            const toast = document.createElement('div');
+            toast.className = "fixed bottom-5 right-5 bg-slate-900 text-white px-5 py-3 rounded-xl shadow-2xl z-[150] transition-all duration-300 transform translate-y-10 opacity-0 flex items-center gap-2.5 text-sm";
+            toast.innerHTML = `<i class="fa-solid fa-circle-check text-emerald-400 text-lg"></i> <span>${message}</span>`;
+            document.body.appendChild(toast);
+            
+            // Animation In
+            setTimeout(() => {
+                toast.classList.remove('translate-y-10', 'opacity-0');
+            }, 100);
+
+            // Animation Out
+            setTimeout(() => {
+                toast.classList.add('translate-y-10', 'opacity-0');
+                setTimeout(() => {
+                    toast.remove();
+                }, 300);
+            }, 3000);
+        }
+
+        // 15. ฟังก์ชันสั่งพิมพ์ผลตรวจเอกสาร
+        function printReport() {
+            window.print();
+        }
+    </script>
+</body>
+</html>
